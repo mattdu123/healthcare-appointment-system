@@ -1,0 +1,43 @@
+import {
+  Injectable,
+  ExecutionContext,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
+import { Reflector } from '@nestjs/core';
+import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
+
+@Injectable()
+export class JwtAuthGuard extends AuthGuard('jwt') {
+  constructor(private reflector: Reflector) {
+    super();
+  }
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+
+    if (isPublic) {
+      return true;
+    }
+
+    // JWT authentication
+    const isJwtValid = await super.canActivate(context);
+    if (!isJwtValid) {
+      return false;
+    }
+
+    const request = context.switchToHttp().getRequest();
+    if (!request) {
+      throw new UnauthorizedException('Invalid request');
+    }
+
+    if (!request.user) {
+      throw new UnauthorizedException('User not found');
+    }
+
+    return true;
+  }
+}

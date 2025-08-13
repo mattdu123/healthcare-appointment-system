@@ -1,0 +1,772 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  REQUESTER
+  WORKER
+}
+
+enum FileSource {
+  LOCAL
+  S3
+  SNOWFLAKE
+  DATABRICKS
+}
+
+enum FileState {
+  PENDING
+  PROCESSING
+  PROCESSED
+  ERROR
+}
+
+enum BudgetType {
+  HOURLY
+  FIXED
+}
+
+enum Talent_Badge {
+  RISING_TALENT
+  TOP_RATED
+  TOP_RATED_PLUS
+  EXPERT_VETTED
+}
+
+enum VerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum LanguageLevel {
+  BASIC
+  CONVERSATIONAL
+  FLUENT
+  NATIVE_OR_BILINGUAL
+}
+
+enum NotificationType {
+  // Worker notifications
+  PROPOSAL_VIEWED
+  PROPOSAL_ACCEPTED
+  PROPOSAL_REJECTED
+  PROJECT_UPDATED
+  PAYMENT_RECEIVED
+  VERIFICATION_STATUS_CHANGED
+
+  // Requester notifications
+  NEW_PROPOSAL
+  PROPOSAL_WITHDRAWN
+  WORKER_MESSAGE
+  PROJECT_COMPLETED
+
+  // System notifications (for both)
+  MARKETPLACE_NEWS
+  SYSTEM_UPDATE
+  PAYMENT_ISSUE
+  ACCOUNT_ALERT
+}
+
+enum NotificationStatus {
+  UNREAD
+  READ
+  ARCHIVED
+}
+
+enum ScopeType {
+  SMALL
+  MEDIUM
+  LARGE
+}
+
+enum LevelType {
+  Entry
+  Intermediate
+  Expert
+}
+
+enum PaymentMethod {
+  CREDIT_CARD
+  BANK_TRANSFER
+  PAYPAL
+}
+
+enum AvailableLanguage {
+  ENGLISH
+  SPANISH
+  FRENCH
+  GERMAN
+  ITALIAN
+  PORTUGUESE
+  RUSSIAN
+  CHINESE
+  JAPANESE
+}
+
+enum ConversationType {
+  DIRECT_MESSAGE
+  GROUP_CHAT
+  PROJECT_CHAT
+  CONTRACT_CHAT
+}
+
+enum MessageType {
+  TEXT
+  IMAGE
+  FILE
+  SYSTEM
+}
+
+enum MessageStatus {
+  PENDING
+  SENT
+  DELIVERED
+  READ
+}
+
+enum PresenceStatus {
+  ONLINE
+  AWAY
+  BUSY
+  OFFLINE
+}
+
+enum ProjectStatus {
+  DRAFT
+  OPEN
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum ProposalStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+  INVITED
+  DECLINED
+}
+
+enum ContractStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+  CANCELLED
+  TERMINATED
+}
+
+enum PaymentStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  REFUNDED
+  DISPUTED
+}
+
+enum MilestoneStatus {
+  PENDING
+  IN_PROGRESS
+  SUBMITTED
+  APPROVED
+  REJECTED
+  REVISED
+}
+
+enum FeedbackType {
+  POSITIVE
+  NEUTRAL
+  NEGATIVE
+}
+
+model User {
+  id                   String         @id @default(uuid())
+  email                String         @unique
+  firstName            String
+  lastName             String
+  password             String
+  country              String
+  resetPassword        String?
+  resetPasswordExpires DateTime?
+  refinePassword       String?
+  passwordChangedAt    DateTime?
+  role                 Role           @default(REQUESTER)
+  isActive             Boolean        @default(true)
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+  worker               Worker?
+  requester            Requester?
+  messages             Message[]      @relation("UserMessages")
+  notifications        Notification[] @relation("UserNotifications")
+  files                File[]
+
+  // Chat-related relations
+  createdConversations Conversation[]            @relation("ConversationCreatedBy")
+  conversations        ConversationParticipant[]
+  sentChatMessages     ChatMessage[]             @relation("MessageSender")
+  messageDeliveries    MessageDelivery[]         @relation("MessageDeliveries")
+  presence             UserPresence?
+  chatSettings         ChatSettings?
+}
+
+model Worker {
+  id                   String             @id @default(uuid())
+  user                 User?              @relation(fields: [userId], references: [id])
+  userId               String?            @unique
+  category             String[]           @default([])
+  speciality           String[]           @default([])
+  skills               String[]           @default([])
+  title                String             @default("Software Engineer")
+  overview             String             @default("I am a software engineer with 10 years of experience in the industry.")
+  country              String             @default("United States")
+  streetAddress        String             @default("123 Main St")
+  city                 String             @default("New York")
+  state                String             @default("NY")
+  zipCode              String             @default("10001")
+  pictureUrl           String?
+  totalHours           Int                @default(0)
+  totalProjects        Int                @default(0)
+  totalEarnings        Float              @default(0)
+  workHistory          WorkHistory[]
+  education            Education[]
+  rating               Float              @default(0)
+  hourlyRate           Float              @default(0)
+  talentBadge          Talent_Badge?      @default(RISING_TALENT)
+  completedTasks       Int                @default(0)
+  idVerificationStatus VerificationStatus @default(PENDING)
+  idDocumentUrl        String?
+  idVerifiedAt         DateTime?
+  idRejectionReason    String?
+  languages            Language[]
+  appliedProposals     AppliedProposal[]
+  messages             Message[]          @relation("WorkerMessages")
+  notifications        Notification[]     @relation("WorkerNotifications")
+  contracts            Contract[]
+  hiredHistory         HiredHistory[]
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  @@index([userId])
+}
+
+model Language {
+  id        String            @id @default(uuid())
+  name      AvailableLanguage
+  level     LanguageLevel
+  worker    Worker            @relation(fields: [workerId], references: [id])
+  workerId  String
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  @@index([workerId])
+}
+
+model WorkHistory {
+  id          String    @id @default(uuid())
+  startDate   DateTime
+  endDate     DateTime?
+  worker      Worker    @relation(fields: [workerId], references: [id])
+  workerId    String
+  project     Project   @relation(fields: [projectId], references: [id])
+  projectId   String
+  requester   Requester @relation(fields: [requesterId], references: [id])
+  requesterId String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([workerId])
+  @@index([projectId])
+  @@index([requesterId])
+}
+
+model Education {
+  id           String    @id @default(uuid())
+  schoolName   String
+  degree       String?
+  fieldOfStudy String?
+  startDate    DateTime?
+  endDate      DateTime?
+  description  String?
+  worker       Worker    @relation(fields: [workerId], references: [id])
+  workerId     String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([workerId])
+}
+
+model Requester {
+  id                String            @id @default(uuid())
+  user              User?             @relation(fields: [userId], references: [id])
+  userId            String?           @unique
+  companySize       Int?
+  companyName       String?
+  companyWebsite    String?
+  paymentIsVerified Boolean           @default(false)
+  paymentMethod     PaymentMethod?
+  workHistory       WorkHistory[]
+  postedProjects    Project[]
+  appliedProposals  AppliedProposal[]
+  messages          Message[]         @relation("RequesterMessages")
+  notifications     Notification[]    @relation("RequesterNotifications")
+  contracts         Contract[]
+  hiredHistory      HiredHistory[]
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  @@index([userId])
+}
+
+model Project {
+  id                    String            @id @default(uuid())
+  title                 String
+  description           String
+  requiredSkills        String[]          @default([])
+  scope                 ScopeType         @default(SMALL)
+  level                 LevelType         @default(Entry)
+  budgetType            BudgetType        @default(FIXED)
+  hourlyFrom            Float?
+  hourlyTo              Float?
+  budget                Float?
+  estimatedHours        Int?
+  requireIdVerification Boolean           @default(true)
+  deadline              DateTime
+  status                ProjectStatus     @default(DRAFT)
+  requester             Requester         @relation(fields: [requesterId], references: [id])
+  requesterId           String
+  appliedProposals      AppliedProposal[]
+  workHistory           WorkHistory[]
+  messages              Message[]
+  notifications         Notification[]
+  contracts             Contract[]
+  isActive              Boolean           @default(true)
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+  conversations         Conversation[]
+
+  @@index([requesterId])
+}
+
+model AppliedProposal {
+  id                    String         @id @default(uuid())
+  project               Project        @relation(fields: [projectId], references: [id])
+  projectId             String
+  requester             Requester      @relation(fields: [requesterId], references: [id])
+  requesterId           String
+  worker                Worker         @relation(fields: [workerId], references: [id])
+  workerId              String
+  status                ProposalStatus @default(PENDING)
+  proposal              String
+  proposedHours         Int?
+  proposedHourlyRate    Float?
+  proposedBudget        Float?
+  wasVerifiedAtProposal Boolean?
+  appliedAt             DateTime       @default(now())
+  respondedAt           DateTime?
+  messages              Message[]
+  notifications         Notification[]
+  contract              Contract?
+  isActive              Boolean        @default(true)
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+
+  @@unique([projectId, workerId])
+  @@index([projectId])
+  @@index([requesterId])
+  @@index([workerId])
+  @@index([appliedAt])
+}
+
+model Message {
+  id                 Int              @id @default(autoincrement())
+  content            String
+  user               User?            @relation("UserMessages", fields: [userId], references: [id])
+  userId             String?
+  requester          Requester?       @relation("RequesterMessages", fields: [requesterId], references: [id])
+  requesterId        String?
+  worker             Worker?          @relation("WorkerMessages", fields: [workerId], references: [id])
+  workerId           String?
+  project            Project          @relation(fields: [projectId], references: [id])
+  projectId          String
+  appliedProposals   AppliedProposal? @relation(fields: [appliedProposalsId], references: [id])
+  appliedProposalsId String?
+  isActive           Boolean          @default(true)
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  @@index([userId])
+  @@index([requesterId])
+  @@index([workerId])
+  @@index([projectId])
+  @@index([appliedProposalsId])
+}
+
+model File {
+  id           Int        @id @default(autoincrement())
+  filename     String
+  originalName String
+  mimeType     String
+  size         Int
+  source       FileSource @default(LOCAL)
+  state        FileState  @default(PENDING)
+  path         String // Local path or remote URL
+  metadata     Json? // For storing extracted metadata
+  createdBy    User?      @relation(fields: [userId], references: [id])
+  userId       String?
+  isActive     Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([userId])
+}
+
+model Notification {
+  id      Int                @id @default(autoincrement())
+  type    NotificationType
+  title   String
+  message String
+  status  NotificationStatus @default(UNREAD)
+
+  // Optional relations for specific notification types
+  user               User?            @relation("UserNotifications", fields: [userId], references: [id])
+  userId             String?
+  requester          Requester?       @relation("RequesterNotifications", fields: [requesterId], references: [id])
+  requesterId        String?
+  worker             Worker?          @relation("WorkerNotifications", fields: [workerId], references: [id])
+  workerId           String?
+  project            Project?         @relation(fields: [projectId], references: [id])
+  projectId          String?
+  appliedProposals   AppliedProposal? @relation(fields: [appliedProposalsId], references: [id])
+  appliedProposalsId String?
+
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([requesterId])
+  @@index([workerId])
+  @@index([projectId])
+  @@index([appliedProposalsId])
+}
+
+model Conversation {
+  id            String                    @id @default(uuid())
+  type          ConversationType          @default(PROJECT_CHAT)
+  name          String? // For group chats and project chats
+  description   String?
+  projectId     String? // For project-related conversations
+  project       Project?                  @relation(fields: [projectId], references: [id])
+  contractId    String? // For contract-related conversations
+  contract      Contract?                 @relation(fields: [contractId], references: [id])
+  createdBy     String
+  createdByUser User                      @relation("ConversationCreatedBy", fields: [createdBy], references: [id])
+  isActive      Boolean                   @default(true)
+  lastMessageAt DateTime?
+  lastMessage   String? // Denormalized for quick access
+  participants  ConversationParticipant[]
+  chatMessages  ChatMessage[]
+  createdAt     DateTime                  @default(now())
+  updatedAt     DateTime                  @updatedAt
+
+  @@index([type])
+  @@index([projectId])
+  @@index([contractId])
+  @@index([createdBy])
+  @@index([lastMessageAt])
+}
+
+model ConversationParticipant {
+  id             String       @id @default(uuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id])
+  role           Role         @default(REQUESTER)
+  joinedAt       DateTime     @default(now())
+  leftAt         DateTime?
+  lastReadAt     DateTime?
+  isActive       Boolean      @default(true)
+  isMuted        Boolean      @default(false)
+  isPinned       Boolean      @default(false)
+  unreadCount    Int          @default(0)
+
+  @@unique([conversationId, userId])
+  @@index([userId])
+  @@index([conversationId])
+}
+
+model ChatMessage {
+  id              String            @id @default(uuid())
+  conversationId  String
+  conversation    Conversation      @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId        String
+  sender          User              @relation("MessageSender", fields: [senderId], references: [id])
+  content         String?
+  type            MessageType       @default(TEXT)
+  replyToId       String? // For message replies
+  replyTo         ChatMessage?      @relation("MessageReplies", fields: [replyToId], references: [id])
+  replies         ChatMessage[]     @relation("MessageReplies")
+  fileUrl         String? // For file/image messages
+  fileName        String?
+  fileSize        Int?
+  fileMimeType    String?
+  isEdited        Boolean           @default(false)
+  editedAt        DateTime?
+  isDeleted       Boolean           @default(false)
+  deletedAt       DateTime?
+  metadata        Json? // For storing additional message data
+  deliveryRecords MessageDelivery[]
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([conversationId])
+  @@index([senderId])
+  @@index([createdAt])
+  @@index([replyToId])
+}
+
+model MessageDelivery {
+  id          String        @id @default(uuid())
+  messageId   String
+  message     ChatMessage   @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User          @relation("MessageDeliveries", fields: [userId], references: [id])
+  status      MessageStatus @default(SENT)
+  deliveredAt DateTime?
+  readAt      DateTime?
+  createdAt   DateTime      @default(now())
+
+  @@unique([messageId, userId])
+  @@index([userId])
+  @@index([messageId])
+}
+
+model UserPresence {
+  id         String         @id @default(uuid())
+  userId     String         @unique
+  user       User           @relation(fields: [userId], references: [id])
+  status     PresenceStatus @default(OFFLINE)
+  lastSeen   DateTime       @default(now())
+  isOnline   Boolean        @default(false)
+  deviceInfo Json? // Store device/browser info
+  updatedAt  DateTime       @updatedAt
+
+  @@index([userId])
+  @@index([isOnline])
+}
+
+model ChatSettings {
+  id                  String   @id @default(uuid())
+  userId              String   @unique
+  user                User     @relation(fields: [userId], references: [id])
+  emailNotifications  Boolean  @default(true)
+  pushNotifications   Boolean  @default(true)
+  soundNotifications  Boolean  @default(true)
+  showOnlineStatus    Boolean  @default(true)
+  allowDirectMessages Boolean  @default(true)
+  autoMarkAsRead      Boolean  @default(false)
+  theme               String   @default("light")
+  fontSize            String   @default("medium")
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@index([userId])
+}
+
+// Enhanced Hired History System
+model Contract {
+  id                    String         @id @default(uuid())
+  project               Project        @relation(fields: [projectId], references: [id])
+  projectId             String
+  requester             Requester      @relation(fields: [requesterId], references: [id])
+  requesterId           String
+  worker                Worker         @relation(fields: [workerId], references: [id])
+  workerId              String
+  appliedProposal       AppliedProposal @relation(fields: [appliedProposalId], references: [id])
+  appliedProposalId     String         @unique
+  status                ContractStatus @default(ACTIVE)
+  contractType          BudgetType     @default(FIXED)
+  
+  // Financial terms
+  hourlyRate            Float?
+  totalBudget           Float?
+  totalHours            Int?
+  totalPaid             Float          @default(0)
+  totalBilled           Float          @default(0)
+  
+  // Contract dates
+  startDate             DateTime       @default(now())
+  endDate               DateTime?
+  expectedEndDate       DateTime?
+  
+  // Contract terms
+  title                 String
+  description           String
+  terms                 String?
+  deliverables          String[]
+  
+  // Performance tracking
+  isOnTime              Boolean?
+  isOnBudget            Boolean?
+  qualityRating         Float?
+  communicationRating   Float?
+  overallRating         Float?
+  
+  // Contract management
+  isActive              Boolean        @default(true)
+  pausedAt              DateTime?
+  pausedReason          String?
+  terminatedAt          DateTime?
+  terminationReason     String?
+  
+  // Relations
+  payments              ContractPayment[]
+  milestones            Milestone[]
+  hiredHistory          HiredHistory[]
+  conversations         Conversation[]
+  
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+
+  @@unique([projectId, workerId])
+  @@index([requesterId])
+  @@index([workerId])
+  @@index([status])
+  @@index([startDate])
+  @@index([endDate])
+}
+
+model ContractPayment {
+  id                    String        @id @default(uuid())
+  contract              Contract      @relation(fields: [contractId], references: [id])
+  contractId            String
+  amount                Float
+  currency              String        @default("USD")
+  status                PaymentStatus @default(PENDING)
+  paymentMethod         PaymentMethod?
+  
+  // Payment details
+  description           String?
+  invoiceNumber         String?
+  transactionId         String?
+  paymentDate           DateTime?
+  processedAt           DateTime?
+  
+  // Fee breakdown
+  platformFee           Float         @default(0)
+  serviceFee            Float         @default(0)
+  netAmount             Float
+  
+  // Dispute handling
+  isDisputed            Boolean       @default(false)
+  disputeReason         String?
+  disputeResolvedAt     DateTime?
+  
+  // Relations
+  milestones            Milestone[]
+  
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  @@index([contractId])
+  @@index([status])
+  @@index([paymentDate])
+}
+
+model Milestone {
+  id                    String         @id @default(uuid())
+  contract              Contract       @relation(fields: [contractId], references: [id])
+  contractId            String
+  title                 String
+  description           String
+  amount                Float
+  status                MilestoneStatus @default(PENDING)
+  
+  // Milestone dates
+  dueDate               DateTime
+  submittedAt           DateTime?
+  approvedAt            DateTime?
+  rejectedAt            DateTime?
+  
+  // Milestone details
+  deliverables          String[]
+  feedback              String?
+  revisionNotes         String?
+  
+  // Payment tracking
+  paymentId             String?
+  payment               ContractPayment? @relation(fields: [paymentId], references: [id])
+  
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+
+  @@index([contractId])
+  @@index([status])
+  @@index([dueDate])
+}
+
+model HiredHistory {
+  id                    String    @id @default(uuid())
+  contract              Contract  @relation(fields: [contractId], references: [id])
+  contractId            String
+  requester             Requester @relation(fields: [requesterId], references: [id])
+  requesterId           String
+  worker                Worker    @relation(fields: [workerId], references: [id])
+  workerId              String
+  
+  // Project summary
+  projectTitle          String
+  projectDescription    String
+  projectSkills         String[]
+  
+  // Financial summary
+  totalSpent            Float
+  totalHours            Int?
+  averageHourlyRate     Float?
+  
+  // Performance metrics
+  projectRating         Float?
+  workerRating          Float?
+  requesterRating       Float?
+  feedback              String?
+  feedbackType          FeedbackType?
+  
+  // Timeline
+  startDate             DateTime
+  endDate               DateTime?
+  duration              Int? // in days
+  
+  // Contract outcome
+  wasCompleted          Boolean
+  wasOnTime             Boolean?
+  wasOnBudget           Boolean?
+  completionPercentage  Float?
+  
+  // Rehire likelihood
+  wouldRehire           Boolean?
+  rehireReason          String?
+  
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([requesterId])
+  @@index([workerId])
+  @@index([startDate])
+  @@index([endDate])
+  @@index([wasCompleted])
+}
