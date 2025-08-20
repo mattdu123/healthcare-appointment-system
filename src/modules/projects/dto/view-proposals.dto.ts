@@ -11,6 +11,13 @@ export class ViewProposalResponseDto {
   firstName: string;
 
   @ApiProperty({
+    description: 'The last name of the proposal',
+    example: 'Doe',
+  })
+  @IsString()
+  lastName: string;
+
+  @ApiProperty({
     description: 'The country of the proposal',
     example: 'United States',
   })

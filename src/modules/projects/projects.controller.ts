@@ -40,6 +40,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { AppliedProposalResponseDto } from './dto/application-response.dto';
 import { WorkerWorkHistoryResponseDto } from './dto/work-history-response.dto';
 import { ViewProposalResponseDto } from './dto/view-proposals.dto';
+import { WorkerProposalsOffersResponseDto } from './dto/worker-proposals-offers.dto';
 
 interface RequestWithUser extends Request {
   user: {
@@ -210,6 +211,19 @@ export class ProjectsController {
     return this.projectsService.getWorkerAppliedProposals(req.user.id);
   }
 
+  @Get('worker/proposals-and-offers')
+  @Roles(Role.WORKER)
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Get worker proposals and offers' })
+  @ApiResponse({
+    status: 200,
+    description: 'Worker proposals and offers fetched successfully',
+    type: WorkerProposalsOffersResponseDto,
+  })
+  async getWorkerProposalsAndOffers(@Request() req: RequestWithUser) {
+    return this.projectsService.getWorkerProposalsAndOffers(req.user.id);
+  }
+
   @Get(':id/applied-proposals')
   @Roles(Role.REQUESTER, Role.ADMIN, Role.WORKER)
   @HttpCode(200)
@@ -266,7 +280,6 @@ export class ProjectsController {
     @Body() inviteWorkerDto: InviteWorkerDto,
     @Request() req: RequestWithUser
   ) {
-    console.log('Inviting workers to project', projectId, inviteWorkerDto);
     return this.projectsService.inviteWorkersToProject(
       projectId,
       req.user.id,
@@ -312,5 +325,44 @@ export class ProjectsController {
   })
   async getViewProposals(@Param('id') id: string) {
     return this.projectsService.getViewProposals(id);
+  }
+
+  @Get(':id/worker/:workerUserId/application-status')
+  @Roles(Role.REQUESTER, Role.ADMIN)
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Check if a worker has applied to a project' })
+  @ApiResponse({
+    status: 200,
+    description: 'Application status checked successfully',
+    schema: {
+      type: 'object',
+      properties: {
+        hasApplied: { type: 'boolean' },
+        applicationStatus: {
+          type: 'string',
+          enum: [
+            'PENDING',
+            'ACCEPTED',
+            'REJECTED',
+            'WITHDRAWN',
+            'INVITED',
+            'DECLINED',
+          ],
+        },
+        applicationId: { type: 'string' },
+        appliedAt: { type: 'string', format: 'date-time' },
+      },
+    },
+  })
+  async checkWorkerApplicationStatus(
+    @Param('id') projectId: string,
+    @Param('workerUserId') workerUserId: string,
+    @Request() req: RequestWithUser
+  ) {
+    return this.projectsService.checkWorkerApplicationStatus(
+      projectId,
+      workerUserId,
+      req.user.id
+    );
   }
 }

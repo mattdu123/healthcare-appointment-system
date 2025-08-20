@@ -31,3 +31,12 @@ export const authConfig = registerAs('auth', () => ({
 export const serverConfig = registerAs('server', () => ({
   corsOrigin,
 }));
+
+export const personaConfig = registerAs('persona', () => ({
+  apiKey: process.env.PERSONA_API_KEY,
+  apiBaseURL: process.env.PERSONA_API_BASE_URL,
+  inquiryTemplateId: process.env.PERSONA_INQUIRY_TEMPLATE_ID,
+  environmentId: process.env.PERSONA_ENVIRONMENT_ID,
+  organizationId: process.env.PERSONA_ORGANIZATION_ID,
+  webHookSecret: process.env.PERSONA_WEBHOOK_SECRET,
+}));

@@ -26,6 +26,7 @@
     "prisma:create-projects": "ts-node src/prisma/create-projects.ts"
   },
   "dependencies": {
+    "@nestjs/axios": "^4.0.1",
     "@nestjs/common": "^11.0.1",
     "@nestjs/config": "^4.0.0",
     "@nestjs/core": "^11.0.1",
@@ -36,8 +37,10 @@
     "@nestjs/platform-socket.io": "^11.1.5",
     "@nestjs/swagger": "^11.0.3",
     "@nestjs/websockets": "^11.1.5",
+    "@ngrok/ngrok": "^1.5.2",
     "@prisma/client": "^6.3.1",
     "@types/uuid": "^10.0.0",
+    "axios": "^1.11.0",
     "bcrypt": "^5.1.1",
     "bcryptjs": "^3.0.2",
     "class-transformer": "^0.5.1",
@@ -47,6 +50,7 @@
     "joi": "^17.13.3",
     "jsonwebtoken": "^9.0.2",
     "multer": "1.4.5-lts.1",
+    "ngrok": "5.0.0-beta.2",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
     "prisma": "^6.3.1",

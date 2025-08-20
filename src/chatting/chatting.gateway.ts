@@ -12,10 +12,11 @@ import { UpdateChattingDto } from './dto/update-chatting.dto';
 import { SendMessageDto } from './dto/send-message.dto';
 import { UseGuards } from '@nestjs/common';
 import { WsJwtGuard } from '../modules/auth/guards/ws-jwt.guard';
-import { ConversationType, Role } from '@prisma/client';
+import { Role } from '@prisma/client';
 import { Roles } from 'src/modules/auth/decorators/roles.decorator';
 import { JwtService } from '@nestjs/jwt';
 import { UsersService } from '../modules/users/users.service';
+import { PrismaService } from '../prisma/prisma.service';
 
 interface AuthenticatedSocket {
   id: string;
@@ -61,13 +62,12 @@ export class ChattingGateway
   constructor(
     private readonly chattingService: ChattingService,
     private readonly jwtService: JwtService,
-    private readonly usersService: UsersService
+    private readonly usersService: UsersService,
+    private readonly prisma: PrismaService
   ) {}
 
   async handleConnection(client: AuthenticatedSocket) {
     try {
-      console.log('Backend: New client attempting to connect:', client.id);
-
       // Extract token from handshake auth or headers
       const token = this.extractTokenFromClient(client);
 
@@ -77,14 +77,8 @@ export class ChattingGateway
         return;
       }
 
-      console.log('Backend: Token extracted, verifying...');
-
       // Verify and decode the JWT token
       const payload = await this.jwtService.verifyAsync(token);
-      console.log('Backend: Token verified, payload:', {
-        sub: payload.sub,
-        email: payload.email,
-      });
 
       const user = await this.usersService.findById(payload.sub);
 
@@ -141,7 +135,6 @@ export class ChattingGateway
     @MessageBody() data: { roomId: string; userId: string }
   ) {
     await client.join(data.roomId);
-    console.log(`User ${client.user.id} joined room ${data.roomId}`);
 
     // Notify others in the room
     client.to(data.roomId).emit('user-joined-room', {
@@ -168,9 +161,12 @@ export class ChattingGateway
       // Emit the rooms list back to the client
       client.emit('rooms-list', rooms);
 
-      console.log(`User ${client.user.id} joined ${rooms.length} rooms`);
       return { success: true, roomCount: rooms.length };
     } catch (error) {
+      console.error(
+        `Backend: Error in join-user-rooms for user ${client.user.id}:`,
+        error
+      );
       client.emit('error', {
         message: 'Failed to join user rooms',
         error: (error as Error).message,
@@ -186,7 +182,6 @@ export class ChattingGateway
     @MessageBody() data: { roomId: string; userId: string }
   ) {
     await client.leave(data.roomId);
-    console.log(`User ${client.user.id} left room ${data.roomId}`);
 
     // Notify others in the room
     client.to(data.roomId).emit('user-left-room', {
@@ -205,37 +200,50 @@ export class ChattingGateway
     @MessageBody() messageData: SendMessageDto
   ) {
     try {
-      // Create the message data structure expected by the service
-      // Note: You may need to adapt this based on your actual service implementation
-      const createMessageData = {
-        type: ConversationType.PROJECT_CHAT,
-        createdBy: client.user.id,
-        chatMessages: [
-          {
-            conversationId: messageData.roomId,
-            senderId: client.user.id,
-            content: messageData.content,
-            type: messageData.type,
-            createdAt: new Date(),
-            replyToId: messageData.replyToId,
-            fileUrl: messageData.fileUrl,
-            fileName: messageData.fileName,
-            fileSize: messageData.fileSize,
-            fileMimeType: messageData.fileMimeType,
-          },
-        ],
-      };
-
-      const newMessage = await this.chattingService.create(
-        createMessageData,
+      // Use the correct service method to send a message to an existing conversation
+      const sentMessage = await this.chattingService.sendMessage(
+        messageData.roomId,
+        messageData,
         client.user.id
       );
 
-      // Emit to all clients in the room
-      this.server.to(messageData.roomId).emit('new-message', newMessage);
+      // Transform the service response to match the frontend Message interface
+      const messageForFrontend = {
+        id: sentMessage.id,
+        roomId: sentMessage.conversationId,
+        senderId: sentMessage.senderId,
+        content: sentMessage.content,
+        type: messageData.type,
+        timestamp: new Date().toISOString(),
+        status: 'SENT' as const,
+        replyTo: messageData.replyToId,
+      };
 
-      return { success: true, message: newMessage };
+      console.log(
+        'Backend: Emitting new-message to room:',
+        messageData.roomId,
+        messageForFrontend
+      );
+
+      // Emit to all clients in the room
+      this.server
+        .to(messageData.roomId)
+        .emit('new-message', messageForFrontend);
+
+      // Also emit room-updated event to update the sidebar with latest message
+      // Get the updated room data to emit
+      const updatedRoom = await this.chattingService.findOne(
+        messageData.roomId
+      );
+      if (updatedRoom) {
+        this.server
+          .to(messageData.roomId)
+          .emit('room-updated', updatedRoom.room);
+      }
+
+      return { success: true, message: messageForFrontend };
     } catch (error) {
+      console.error('Backend: Error sending message:', error);
       client.emit('error', {
         message: 'Failed to send message',
         error: (error as Error).message,
@@ -253,12 +261,13 @@ export class ChattingGateway
   ) {
     try {
       const messages = await this.chattingService.getRoomMessages(data.roomId);
-      console.log('messages', messages);
+
       // Emit back to the requesting client
       client.emit('room-messages', messages);
 
       return { success: true };
     } catch (error) {
+      console.error('Backend: Error getting room messages:', error);
       client.emit('error', {
         message: 'Failed to get messages',
         error: (error as Error).message,
@@ -270,35 +279,12 @@ export class ChattingGateway
   @SubscribeMessage('get-rooms-list')
   @UseGuards(WsJwtGuard)
   @Roles(Role.REQUESTER, Role.ADMIN, Role.WORKER)
-  async getRoomsList(
-    @ConnectedSocket() client: AuthenticatedSocket,
-    @MessageBody() data: { roomId: string }
-  ) {
+  async getRoomsList(@ConnectedSocket() client: AuthenticatedSocket) {
     try {
-      console.log('client', client);
-
-      console.log(
-        'Backend: Received get-rooms-list event from user:',
-        client.user.id
-      );
-      console.log('Backend: Client socket ID:', client.id);
-      console.log('Backend: User details:', {
-        id: client.user.id,
-        email: client.user.email,
-        role: client.user.role,
-      });
-
       const rooms = await this.chattingService.findAll(client.user.id);
-      console.log('Backend: Found rooms for user:', rooms.length);
-      console.log(
-        'Backend: Room IDs:',
-        rooms.map((r) => r.id)
-      );
-      console.log('data', data);
 
       // Emit back to the requesting client
       client.emit('rooms-list', rooms);
-      console.log('Backend: Emitted rooms-list event to client');
 
       return { success: true };
     } catch (error) {
@@ -420,6 +406,124 @@ export class ChattingGateway
     } catch (error) {
       client.emit('error', {
         message: 'Failed to delete message',
+        error: (error as Error).message,
+      });
+      return { success: false, error: (error as Error).message };
+    }
+  }
+
+  @SubscribeMessage('create-room')
+  @UseGuards(WsJwtGuard)
+  @Roles(Role.REQUESTER, Role.ADMIN, Role.WORKER)
+  async createRoom(
+    @ConnectedSocket() client: AuthenticatedSocket,
+    @MessageBody()
+    data: {
+      participants: string[]; // Simplified to just user IDs
+      type: 'DIRECT_MESSAGE' | 'GROUP_CHAT' | 'PROJECT_CHAT';
+      name?: string;
+      description?: string;
+      projectId?: string;
+    }
+  ) {
+    try {
+      // Fetch user details for all participants from the database
+      const participantUsers = await this.prisma.user.findMany({
+        where: {
+          id: {
+            in: data.participants,
+          },
+        },
+        select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+          role: true,
+          country: true,
+        },
+      });
+
+      // Create participant objects with fetched user data
+      const participantsWithDetails = participantUsers.map((user) => ({
+        userId: user.id,
+        joinedAt: new Date(),
+        isActive: true,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        role: user.role,
+        country: user.country,
+        pictureUrl: undefined,
+        avatar: undefined,
+        isOnline: undefined,
+      }));
+
+      const createRoomData = {
+        type: data.type,
+        name: data.name,
+        description: data.description,
+        projectId: data.projectId,
+        createdBy: client.user.id,
+        participants: participantsWithDetails,
+        chatMessages: [], // Empty array for new room
+      };
+
+      const newRoom = await this.chattingService.createOrFindRoom(
+        createRoomData,
+        client.user.id
+      );
+
+      // Emit room-created event to all participants
+      data.participants.forEach((participantId) => {
+        this.server.to(`user_${participantId}`).emit('room-created', newRoom);
+      });
+
+      // Also emit to the current client for immediate feedback
+      client.emit('room-created', newRoom);
+
+      return { success: true, room: newRoom.room };
+    } catch (error) {
+      console.error('Error creating room:', error);
+      client.emit('error', {
+        message: 'Failed to create room',
+        error: (error as Error).message,
+      });
+      return { success: false, error: (error as Error).message };
+    }
+  }
+
+  @SubscribeMessage('update-room')
+  @UseGuards(WsJwtGuard)
+  @Roles(Role.REQUESTER, Role.ADMIN, Role.WORKER)
+  async updateRoom(
+    @ConnectedSocket() client: AuthenticatedSocket,
+    @MessageBody()
+    data: {
+      roomId: string;
+      updates: {
+        name?: string;
+        description?: string;
+      };
+    }
+  ) {
+    try {
+      console.log('Backend: update-room received:', data);
+
+      const updatedRoom = await this.chattingService.update(data.roomId, {
+        id: data.roomId,
+        name: data.updates.name || '',
+        description: data.updates.description || '',
+      });
+
+      console.log('Backend: Room updated successfully:', updatedRoom);
+
+      // Emit room-updated event to all participants
+      this.server.to(data.roomId).emit('room-updated', updatedRoom.room);
+
+      return { success: true, room: updatedRoom.room };
+    } catch (error) {
+      console.error('Backend: Error updating room:', error);
+      client.emit('error', {
+        message: 'Failed to update room',
         error: (error as Error).message,
       });
       return { success: false, error: (error as Error).message };

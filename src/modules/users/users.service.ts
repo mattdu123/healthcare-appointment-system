@@ -3,6 +3,7 @@ import {
   NotFoundException,
   ConflictException,
   ForbiddenException,
+  BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
@@ -23,6 +24,10 @@ import { CreateRequesterRequestDto } from './dto/create-requester-request.dto';
 import { CreateWorkerRequestDto } from './dto/create-worker-request.dto';
 import { CreateRequesterResponseDto } from './dto/create-requester-response.dto';
 import { CreateWorkerResponseDto } from './dto/create-worker-response.dto';
+import {
+  UpdateRequesterRequestDto,
+  UpdateRequesterResponseDto,
+} from './dto/requesters-response.dto';
 import { ContractResponseDto } from './dto/contract-response.dto';
 
 export type USER = Prisma.UserGetPayload<{
@@ -35,6 +40,8 @@ export type USER = Prisma.UserGetPayload<{
     country: true;
     createdAt: true;
     updatedAt: true;
+    identityVerificationStatus: true;
+    inquiryId: true;
   };
 }>;
 
@@ -62,6 +69,8 @@ export class UsersService {
         refinePassword: true,
         passwordChangedAt: true,
         isActive: true,
+        identityVerificationStatus: true,
+        inquiryId: true,
       },
     });
   }
@@ -206,9 +215,6 @@ export class UsersService {
               level: language.level,
             })),
           },
-          idVerificationStatus: data.idVerificationStatus,
-          idDocumentUrl: data.idDocumentUrl,
-          idRejectionReason: data.idRejectionReason,
           talentBadge: data.talentBadge,
         },
         include: {
@@ -256,9 +262,6 @@ export class UsersService {
               level: language.level,
             })),
           },
-          idVerificationStatus: data.idVerificationStatus,
-          idDocumentUrl: data.idDocumentUrl,
-          idRejectionReason: data.idRejectionReason,
           talentBadge: data.talentBadge,
         },
         include: {
@@ -328,6 +331,8 @@ export class UsersService {
         country: true,
         createdAt: true,
         updatedAt: true,
+        identityVerificationStatus: true,
+        inquiryId: true,
       },
     });
   }
@@ -343,6 +348,8 @@ export class UsersService {
         country: true,
         createdAt: true,
         updatedAt: true,
+        identityVerificationStatus: true,
+        inquiryId: true,
       },
     });
   }
@@ -723,6 +730,7 @@ export class UsersService {
           lastName: data.lastName,
           country: data.country,
           role: Role.REQUESTER,
+          identityVerificationStatus: 'pending',
         },
         select: {
           id: true,
@@ -752,6 +760,48 @@ export class UsersService {
     });
   }
 
+  async updateRequester(
+    id: string,
+    data: UpdateRequesterRequestDto
+  ): Promise<UpdateRequesterResponseDto> {
+    // Check if user exists and is a requester
+    const existingUser = await this.prisma.user.findUnique({
+      where: { id },
+      include: {
+        requester: true,
+      },
+    });
+
+    if (!existingUser) {
+      throw new NotFoundException('User not found');
+    }
+
+    if (existingUser.role !== Role.REQUESTER) {
+      throw new BadRequestException('User is not a requester');
+    }
+
+    if (!existingUser.requester) {
+      throw new NotFoundException('Requester profile not found');
+    }
+
+    // Update only requester profile
+    const updatedRequester = await this.prisma.requester.update({
+      where: { id: existingUser.requester.id },
+      data: {
+        companyName: data.companyName,
+        companyWebsite: data.companyWebsite,
+        companySize: data.companySize,
+      },
+    });
+
+    return {
+      id: updatedRequester.id,
+      companyName: updatedRequester.companyName || undefined,
+      companyWebsite: updatedRequester.companyWebsite || undefined,
+      companySize: updatedRequester.companySize || undefined,
+    };
+  }
+
   async createWorker(
     data: CreateWorkerRequestDto
   ): Promise<CreateWorkerResponseDto> {
@@ -774,6 +824,7 @@ export class UsersService {
           lastName: data.lastName,
           country: data.country,
           role: Role.WORKER,
+          identityVerificationStatus: 'pending',
         },
         select: {
           id: true,
@@ -801,9 +852,6 @@ export class UsersService {
           state: data.state,
           zipCode: data.zipCode,
           pictureUrl: data.pictureUrl,
-          idVerificationStatus: data.idVerificationStatus || 'PENDING',
-          idDocumentUrl: data.idDocumentUrl,
-          idRejectionReason: data.idRejectionReason,
         },
       });
 

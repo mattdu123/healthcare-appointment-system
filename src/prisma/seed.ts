@@ -4,7 +4,6 @@ import {
   BudgetType,
   ProjectStatus,
   ProposalStatus,
-  VerificationStatus,
   NotificationType,
   NotificationStatus,
   FileSource,
@@ -67,13 +66,15 @@ async function main() {
   // Create admin user
   const adminUser = await prisma.user.create({
     data: {
-      email: 'admin@gmail.com',
+      email: 'admin@objectways.com',
       firstName: 'Admin',
       lastName: 'User',
       password: await hashPassword('Admin123!'),
       role: Role.ADMIN,
       country: 'Japan',
       isActive: true,
+      identityVerificationStatus: 'pending',
+      inquiryId: null,
     },
   });
 
@@ -81,18 +82,20 @@ async function main() {
   const requesters = await Promise.all([
     prisma.user.create({
       data: {
-        email: 'hiroaki@gmail.com',
+        email: 'hiroaki@objectways.com',
         firstName: 'Hiroaki',
         lastName: 'Hatakeyama',
         password: await hashPassword('Requester123!'),
         role: Role.REQUESTER,
         country: 'Japan',
         isActive: true,
+        identityVerificationStatus: 'pending',
+        inquiryId: null,
         requester: {
           create: {
-            companyName: 'gmail Japan',
+            companyName: 'ObjectWays Japan',
             companySize: 50,
-            companyWebsite: 'https://gmail.jp',
+            companyWebsite: 'https://objectways.jp',
             paymentIsVerified: true,
             paymentMethod: PaymentMethod.BANK_TRANSFER,
           },
@@ -101,13 +104,15 @@ async function main() {
     }),
     prisma.user.create({
       data: {
-        email: 'akira@gmail.com',
+        email: 'akira@objectways.com',
         firstName: 'Akira',
         lastName: 'Tanaka',
         password: await hashPassword('Requester123!'),
         role: Role.REQUESTER,
         country: 'Japan',
         isActive: true,
+        identityVerificationStatus: 'pending',
+        inquiryId: null,
         requester: {
           create: {
             companyName: 'Tech Solutions Inc',
@@ -121,13 +126,15 @@ async function main() {
     }),
     prisma.user.create({
       data: {
-        email: 'yuki@gmail.com',
+        email: 'yuki@objectways.com',
         firstName: 'Yuki',
         lastName: 'Sato',
         password: await hashPassword('Requester123!'),
         role: Role.REQUESTER,
         country: 'Japan',
         isActive: true,
+        identityVerificationStatus: 'pending',
+        inquiryId: null,
         requester: {
           create: {
             companyName: 'Digital Innovations Ltd',
@@ -141,13 +148,15 @@ async function main() {
     }),
     prisma.user.create({
       data: {
-        email: 'kenji@gmail.com',
+        email: 'kenji@objectways.com',
         firstName: 'Kenji',
         lastName: 'Yamamoto',
         password: await hashPassword('Requester123!'),
         role: Role.REQUESTER,
         country: 'Japan',
         isActive: true,
+        identityVerificationStatus: 'pending',
+        inquiryId: null,
         requester: {
           create: {
             companyName: 'AI Research Lab',
@@ -271,13 +280,15 @@ async function main() {
   const workers = await Promise.all([
     prisma.user.create({
       data: {
-        email: 'alex@gmail.com',
+        email: 'alex@objectways.com',
         firstName: 'Alex',
         lastName: 'Smith',
         password: await hashPassword('Worker123!'),
         role: Role.WORKER,
         country: 'USA',
         isActive: true,
+        identityVerificationStatus: 'completed',
+        inquiryId: null,
         worker: {
           create: {
             skills: [
@@ -298,9 +309,6 @@ async function main() {
             totalHours: 1200,
             totalProjects: 15,
             totalEarnings: 25000.0,
-            idVerificationStatus: VerificationStatus.VERIFIED,
-            idDocumentUrl: 'https://storage.example.com/ids/alex-id.pdf',
-            idVerifiedAt: new Date(),
             country: 'USA',
             streetAddress: '123 Tech Street',
             city: 'San Francisco',
@@ -347,13 +355,15 @@ async function main() {
     }),
     prisma.user.create({
       data: {
-        email: 'maria@gmail.com',
+        email: 'maria@objectways.com',
         firstName: 'Maria',
         lastName: 'Garcia',
         password: await hashPassword('Worker123!'),
         role: Role.WORKER,
         country: 'Spain',
         isActive: true,
+        identityVerificationStatus: 'pending',
+        inquiryId: null,
         worker: {
           create: {
             skills: [
@@ -373,9 +383,6 @@ async function main() {
             totalHours: 600,
             totalProjects: 8,
             totalEarnings: 8000.0,
-            idVerificationStatus: VerificationStatus.VERIFIED,
-            idDocumentUrl: 'https://storage.example.com/ids/maria-id.pdf',
-            idVerifiedAt: new Date(),
             country: 'Spain',
             streetAddress: '456 Content Ave',
             city: 'Madrid',
@@ -418,13 +425,15 @@ async function main() {
     }),
     prisma.user.create({
       data: {
-        email: 'peter@gmail.com',
+        email: 'peter@objectways.com',
         firstName: 'Peter',
         lastName: 'Chen',
         password: await hashPassword('Worker123!'),
         role: Role.WORKER,
         country: 'China',
         isActive: true,
+        identityVerificationStatus: 'pending',
+        inquiryId: null,
         worker: {
           create: {
             skills: [
@@ -444,7 +453,6 @@ async function main() {
             totalHours: 0,
             totalProjects: 0,
             totalEarnings: 0.0,
-            idVerificationStatus: VerificationStatus.PENDING,
             country: 'China',
             streetAddress: '789 AI Road',
             city: 'Shanghai',
@@ -492,13 +500,15 @@ async function main() {
     }),
     prisma.user.create({
       data: {
-        email: 'sarah@gmail.com',
+        email: 'sarah@objectways.com',
         firstName: 'Sarah',
         lastName: 'Johnson',
         password: await hashPassword('Worker123!'),
         role: Role.WORKER,
         country: 'Canada',
         isActive: true,
+        identityVerificationStatus: 'pending',
+        inquiryId: null,
         worker: {
           create: {
             skills: [
@@ -518,9 +528,6 @@ async function main() {
             totalHours: 900,
             totalProjects: 12,
             totalEarnings: 18000.0,
-            idVerificationStatus: VerificationStatus.VERIFIED,
-            idDocumentUrl: 'https://storage.example.com/ids/sarah-id.pdf',
-            idVerifiedAt: new Date(),
             country: 'Canada',
             streetAddress: '321 Web Street',
             city: 'Toronto',
@@ -559,13 +566,15 @@ async function main() {
     }),
     prisma.user.create({
       data: {
-        email: 'david@gmail.com',
+        email: 'david@objectways.com',
         firstName: 'David',
         lastName: 'Kim',
         password: await hashPassword('Worker123!'),
         role: Role.WORKER,
         country: 'South Korea',
         isActive: true,
+        identityVerificationStatus: 'pending',
+        inquiryId: null,
         worker: {
           create: {
             skills: [
@@ -585,9 +594,6 @@ async function main() {
             totalHours: 750,
             totalProjects: 10,
             totalEarnings: 15000.0,
-            idVerificationStatus: VerificationStatus.VERIFIED,
-            idDocumentUrl: 'https://storage.example.com/ids/david-id.pdf',
-            idVerifiedAt: new Date(),
             country: 'South Korea',
             streetAddress: '567 Mobile Ave',
             city: 'Seoul',
@@ -1721,7 +1727,7 @@ async function main() {
         type: NotificationType.PROPOSAL_VIEWED,
         title: 'Your Proposal Was Viewed',
         message:
-          'gmail Japan viewed your proposal for Image Classification Project',
+          'ObjectWays Japan viewed your proposal for Image Classification Project',
         status: NotificationStatus.UNREAD,
         userId: workers[0].id,
         workerId: workerIds[0]!,
@@ -1920,9 +1926,9 @@ async function main() {
     'Created sample files, messages, notifications, and hired history'
   );
   console.log('\nTest Accounts:');
-  console.log('Admin: admin@gmail.com / Admin123!');
-  console.log('Requester: hiroaki@gmail.com / Requester123!');
-  console.log('Worker: alex@gmail.com / Worker123!');
+  console.log('Admin: admin@objectways.com / Admin123!');
+  console.log('Requester: hiroaki@objectways.com / Requester123!');
+  console.log('Worker: alex@objectways.com / Worker123!');
 }
 
 main()

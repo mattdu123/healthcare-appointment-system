@@ -26,6 +26,8 @@ import {
   CreateRequesterResponseDto,
   CreateWorkerRequestDto,
   CreateWorkerResponseDto,
+  UpdateRequesterRequestDto,
+  UpdateRequesterResponseDto,
 } from './dto';
 import { UnauthorizedResponseDto } from '../auth/dto/common-response.dto';
 import {
@@ -316,6 +318,37 @@ export class UsersController {
     @Body() updateWorkerDto: UpdateWorkerRequestDto
   ) {
     return this.usersService.updateWorker(id, updateWorkerDto);
+  }
+
+  @Post('requesters/:id')
+  @Roles(Role.ADMIN, Role.REQUESTER)
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Update a requester by ID' })
+  @ApiResponse({
+    status: 200,
+    description: 'The requester details',
+    type: UpdateRequesterResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized',
+    type: UnauthorizedResponseDto,
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Requester not found',
+    type: NotFoundResponseDto,
+  })
+  @ApiResponse({
+    status: 500,
+    description: 'Internal server error',
+    type: InternalServerErrorResponseDto,
+  })
+  async updateRequester(
+    @Param('id') id: string,
+    @Body() updateRequesterDto: UpdateRequesterRequestDto
+  ) {
+    return this.usersService.updateRequester(id, updateRequesterDto);
   }
 
   @Get(':id')

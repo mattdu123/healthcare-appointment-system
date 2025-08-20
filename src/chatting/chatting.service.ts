@@ -26,50 +26,50 @@ export class ChattingService {
       throw new Error('At least one participant is required');
     }
 
-    // Get all participant userIds from the DTO
-    const participantUserIds = createChattingDto.participants.map(
-      (p) => p.userId
-    );
+    // Get all participant userIds from the DTO, including the creator
+    const allParticipantUserIds = [
+      createdBy,
+      ...createChattingDto.participants.map((p) => p.userId),
+    ];
 
     // Find all conversations that match the basic criteria
     const conversations = await this.prisma.conversation.findMany({
       where: {
         type: createChattingDto.type,
         projectId: createChattingDto.projectId,
-        createdBy: createdBy,
+        participants: {
+          some: {
+            userId: createdBy, // Must include the creator
+          },
+        },
       },
       include: {
-        participants: true,
+        participants: {
+          include: {
+            user: true,
+          },
+        },
       },
     });
 
-    // Find the conversation that has exactly the same participants
+    // Find the conversation that has exactly the same participants (including creator)
     const conversation = conversations.find((conv) => {
       const convParticipantIds = conv.participants.map((p) => p.userId);
 
       // Check if both arrays have the same length and same participants
-      if (convParticipantIds.length !== participantUserIds.length) {
+      if (convParticipantIds.length !== allParticipantUserIds.length) {
         return false;
       }
 
-      // Check if all participants from DTO exist in conversation
-      return participantUserIds.every((userId) =>
+      // Check if all participants (including creator) exist in conversation
+      return allParticipantUserIds.every((userId) =>
         convParticipantIds.includes(userId)
       );
     });
 
-    console.log('createChattingDto: ', createChattingDto);
-    console.log(
-      'createChattingDto.participants: ',
-      createChattingDto.participants
-    );
-    console.log('participantUserIds: ', participantUserIds);
-    console.log('createdBy: ', createdBy);
-    console.log('found conversations: ', conversations.length);
-    console.log('matching conversation: ', conversation);
-    const isNewRoom = conversation ? false : true;
+    const isNewRoom = !conversation;
 
-    if (!conversation) {
+    if (isNewRoom) {
       return this.create(createChattingDto, createdBy);
     }
 
@@ -79,6 +79,23 @@ export class ChattingService {
         name: conversation.name || '',
         description: conversation.description || '',
         projectId: conversation.projectId || '',
+        createdBy: conversation.createdBy || '',
+        participants: conversation.participants.map((p) => ({
+          userId: p.userId,
+          joinedAt: p.joinedAt,
+          firstName: p.user.firstName,
+          lastName: p.user.lastName,
+          role: p.user.role,
+          country: p.user.country,
+          pictureUrl: undefined, // User model doesn't have pictureUrl
+          avatar: undefined, // User model doesn't have avatar
+          isOnline: undefined, // User model doesn't have isOnline
+          leftAt: p.leftAt || undefined,
+          isActive: p.isActive,
+          isMuted: p.isMuted,
+          isPinned: p.isPinned,
+          unreadCount: p.unreadCount,
+        })),
       },
       isNewRoom: isNewRoom,
     };
@@ -88,6 +105,38 @@ export class ChattingService {
     createChattingDto: CreateChattingDto,
     createdBy: string
   ): Promise<CreateChattingResponseDto> {
+    console.log('ChattingService: Creating room with data:', createChattingDto);
+    console.log('ChattingService: Created by user:', createdBy);
+
+    // Ensure the createdBy user is included as a participant
+    const allParticipants = [
+      // Add the createdBy user as the first participant
+      {
+        userId: createdBy,
+        joinedAt: new Date(),
+        isActive: true,
+        leftAt: undefined,
+      },
+      // Add all other participants from the DTO
+      ...(createChattingDto.participants || []).map((participant) => ({
+        userId: participant.userId,
+        joinedAt: participant.joinedAt,
+        leftAt: participant.leftAt || undefined,
+        isActive: participant.isActive,
+      })),
+    ];
+
+    // Remove duplicates (in case createdBy user is already in participants)
+    const uniqueParticipants = allParticipants.filter(
+      (participant, index, self) =>
+        index === self.findIndex((p) => p.userId === participant.userId)
+    );
+
+    console.log(
+      'ChattingService: All participants (including creator):',
+      uniqueParticipants
+    );
+
     const conversation = await this.prisma.conversation.create({
       data: {
         type: createChattingDto.type,
@@ -97,8 +146,14 @@ export class ChattingService {
         createdBy: createdBy,
         isActive: createChattingDto.isActive,
         participants: {
-          create: createChattingDto.participants?.map((participant) => {
-            return participant;
+          create: uniqueParticipants.map((participant) => {
+            console.log('ChattingService: Creating participant:', participant);
+            return {
+              userId: participant.userId,
+              joinedAt: participant.joinedAt,
+              leftAt: participant.leftAt,
+              isActive: participant.isActive,
+            };
           }),
         },
         chatMessages: {
@@ -107,7 +162,20 @@ export class ChattingService {
           }),
         },
       },
+      include: {
+        participants: {
+          include: {
+            user: true,
+          },
+        },
+      },
     });
+
+    console.log('ChattingService: Room created successfully:', conversation);
+    console.log(
+      'ChattingService: Participants in created room:',
+      conversation.participants
+    );
 
     return {
       room: {
@@ -115,12 +183,31 @@ export class ChattingService {
         name: conversation.name || '',
         description: conversation.description || '',
         projectId: conversation.projectId || '',
+        createdBy: conversation.createdBy,
+        participants: conversation.participants.map((p) => ({
+          userId: p.userId,
+          joinedAt: p.joinedAt,
+          firstName: p.user.firstName,
+          lastName: p.user.lastName,
+          role: p.user.role,
+          country: p.user.country,
+          pictureUrl: undefined, // User model doesn't have pictureUrl
+          avatar: undefined, // User model doesn't have avatar
+          isOnline: undefined, // User model doesn't have isOnline
+          leftAt: p.leftAt || undefined,
+          isActive: p.isActive,
+          isMuted: p.isMuted,
+          isPinned: p.isPinned,
+          unreadCount: p.unreadCount,
+        })),
       },
       isNewRoom: true,
     };
   }
 
   async findAll(userId: string): Promise<ChatRoomResponseDto[]> {
+    console.log('ChattingService: Finding all rooms for user:', userId);
+
     const conversations = await this.prisma.conversation.findMany({
       where: {
         participants: {
@@ -158,6 +245,15 @@ export class ChattingService {
       },
     });
 
+    console.log(
+      'ChattingService: Found conversations:',
+      conversations.map((c) => ({
+        id: c.id,
+        name: c.name,
+        participants: c.participants.map((p) => p.userId),
+      }))
+    );
+
     return conversations.map((conversation) => {
       const lastMessage = conversation.chatMessages[0];
       const currentUserParticipant = conversation.participants.find(
@@ -179,6 +275,7 @@ export class ChattingService {
         lastMessage: lastMessage
           ? {
               id: lastMessage.id,
+              roomId: conversation.id,
               content: lastMessage.content || '',
               senderId: lastMessage.senderId,
               timestamp: lastMessage.createdAt.toISOString(),
@@ -198,7 +295,11 @@ export class ChattingService {
     const conversation = await this.prisma.conversation.findUnique({
       where: { id: conversationId },
       include: {
-        participants: true,
+        participants: {
+          include: {
+            user: true,
+          },
+        },
         chatMessages: true,
       },
     });
@@ -211,6 +312,23 @@ export class ChattingService {
         name: conversation.name || '',
         description: conversation.description || '',
         projectId: conversation.projectId || '',
+        createdBy: conversation.createdBy,
+        participants: conversation.participants.map((p) => ({
+          userId: p.userId,
+          joinedAt: p.joinedAt,
+          firstName: p.user.firstName,
+          lastName: p.user.lastName,
+          role: p.user.role,
+          country: p.user.country,
+          pictureUrl: undefined, // User model doesn't have pictureUrl
+          avatar: undefined, // User model doesn't have avatar
+          isOnline: undefined, // User model doesn't have isOnline
+          leftAt: p.leftAt || undefined,
+          isActive: p.isActive,
+          isMuted: p.isMuted,
+          isPinned: p.isPinned,
+          unreadCount: p.unreadCount,
+        })),
       },
       isNewRoom: false,
     };
@@ -223,10 +341,14 @@ export class ChattingService {
   ): Promise<SendMessageResponseDto> {
     const conversation = await this.prisma.conversation.findUnique({
       where: { id: conversationId },
+      include: {
+        participants: true,
+      },
     });
     if (!conversation) {
       throw new NotFoundException('Conversation not found');
     }
+
     const chatMessage = await this.prisma.chatMessage.create({
       data: {
         conversationId,
@@ -237,6 +359,31 @@ export class ChattingService {
         replyToId: messageData.replyToId,
       },
     });
+
+    // Create delivery records for all participants
+    await Promise.all(
+      conversation.participants.map((participant) =>
+        this.prisma.messageDelivery.create({
+          data: {
+            messageId: chatMessage.id,
+            userId: participant.userId,
+            status: participant.userId === createdBy ? 'READ' : 'SENT',
+            deliveredAt: participant.userId === createdBy ? new Date() : null,
+            readAt: participant.userId === createdBy ? new Date() : null,
+          },
+        })
+      )
+    );
+
+    // Update conversation's last message fields
+    await this.prisma.conversation.update({
+      where: { id: conversationId },
+      data: {
+        lastMessageAt: new Date(),
+        lastMessage: messageData.content,
+      },
+    });
+
     return {
       id: chatMessage.id,
       conversationId: chatMessage.conversationId,
@@ -256,6 +403,13 @@ export class ChattingService {
         description: updateChattingDto.description,
         projectId: updateChattingDto.projectId,
       },
+      include: {
+        participants: {
+          include: {
+            user: true,
+          },
+        },
+      },
     });
     return {
       room: {
@@ -263,6 +417,23 @@ export class ChattingService {
         name: conversation.name || '',
         description: conversation.description || '',
         projectId: conversation.projectId || '',
+        createdBy: conversation.createdBy,
+        participants: conversation.participants.map((p) => ({
+          userId: p.userId,
+          joinedAt: p.joinedAt,
+          firstName: p.user.firstName,
+          lastName: p.user.lastName,
+          role: p.user.role,
+          country: p.user.country,
+          pictureUrl: undefined, // User model doesn't have pictureUrl
+          avatar: undefined, // User model doesn't have avatar
+          isOnline: undefined, // User model doesn't have isOnline
+          leftAt: p.leftAt || undefined,
+          isActive: p.isActive,
+          isMuted: p.isMuted,
+          isPinned: p.isPinned,
+          unreadCount: p.unreadCount,
+        })),
       },
       isNewRoom: false,
     };
@@ -348,7 +519,7 @@ export class ChattingService {
       content: message.content || '',
       type: message.type,
       timestamp: message.createdAt.toISOString(),
-      status: message.deliveryRecords[0].status,
+      status: message.deliveryRecords[0]?.status || 'SENT',
     }));
   }
 }

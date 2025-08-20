@@ -4,7 +4,6 @@ import {
   LanguageLevel,
   Role,
   Talent_Badge,
-  VerificationStatus,
 } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
@@ -230,13 +229,15 @@ export class UpdateWorkerRequestDto {
 
   @ApiProperty({
     description: 'ID verification status',
-    example: VerificationStatus.PENDING,
-    enum: VerificationStatus,
+    example: 'pending',
+    enum: ['pending', 'completed', 'declined'],
     required: false,
   })
   @IsOptional()
-  @IsEnum(VerificationStatus, { message: 'Invalid verification status' })
-  idVerificationStatus?: VerificationStatus;
+  @IsEnum(['pending', 'completed', 'declined'], {
+    message: 'Invalid verification status',
+  })
+  idVerificationStatus?: string;
 
   @ApiProperty({
     description: 'ID document URL',

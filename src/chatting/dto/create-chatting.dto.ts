@@ -40,28 +40,61 @@ export class MessageDeliveryDto {
 }
 export class ConversationParticipantDto {
   @ApiProperty({
-    description: 'The ID of the conversation',
-    example: '123',
-  })
-  conversationId: string;
-
-  @ApiProperty({
     description: 'The ID of the user',
     example: '123',
   })
   userId: string;
 
   @ApiProperty({
-    description: 'The role of the user',
-    example: 'REQUESTER',
-  })
-  role: Role;
-
-  @ApiProperty({
     description: 'The joined at date',
     example: '2021-01-01',
   })
   joinedAt: Date;
+
+  @ApiProperty({
+    description: 'The first name of the user',
+    example: 'John',
+  })
+  firstName: string;
+
+  @ApiProperty({
+    description: 'The last name of the user',
+    example: 'Doe',
+  })
+  lastName: string;
+
+  @ApiProperty({
+    description: 'The role of the user',
+    example: 'ADMIN',
+  })
+  role: Role;
+
+  @ApiProperty({
+    description: 'The country of the user',
+    example: 'United States',
+  })
+  country: string;
+
+  @ApiProperty({
+    description: 'The picture url of the user',
+    example: 'https://example.com/picture.jpg',
+  })
+  @IsOptional()
+  pictureUrl?: string;
+
+  @ApiProperty({
+    description: 'The avatar of the user',
+    example: 'https://example.com/avatar.jpg',
+  })
+  @IsOptional()
+  avatar?: string;
+
+  @ApiProperty({
+    description: 'The is online of the user',
+    example: true,
+  })
+  @IsOptional()
+  isOnline?: boolean;
 
   @ApiProperty({
     description: 'The left at date',
@@ -74,12 +107,14 @@ export class ConversationParticipantDto {
     description: 'Whether the user is active',
     example: true,
   })
+  @IsOptional()
   isActive?: boolean;
 
   @ApiProperty({
     description: 'Whether the user is muted',
     example: true,
   })
+  @IsOptional()
   isMuted?: boolean;
 
   @ApiProperty({
@@ -228,7 +263,6 @@ export class CreateChattingDto {
     example: [
       {
         userId: '123',
-        role: 'REQUESTER',
         joinedAt: '2021-01-01',
         leftAt: '2021-01-01',
       },
@@ -290,6 +324,29 @@ export class CreateChattingRoomResponseDto {
     example: '123',
   })
   projectId: string;
+
+  @ApiProperty({
+    description: 'The created by of the conversation',
+    example: '123',
+  })
+  createdBy: string;
+
+  @ApiProperty({
+    description: 'The participants of the conversation',
+    example: [
+      {
+        conversationId: '123',
+        userId: '123',
+        joinedAt: '2021-01-01',
+        leftAt: '2021-01-01',
+        isActive: true,
+        isMuted: false,
+        isPinned: false,
+        unreadCount: 0,
+      },
+    ],
+  })
+  participants: ConversationParticipantDto[];
 }
 export class CreateChattingResponseDto {
   @ApiProperty({

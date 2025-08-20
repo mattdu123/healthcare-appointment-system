@@ -58,12 +58,6 @@ export class ChattingController {
     @Body() createOrFindRoomDto: CreateChattingDto,
     @Req() req: RequestWithUser
   ) {
-    console.log('createOrFindRoom - req.user:', req.user, createOrFindRoomDto);
-    console.log(
-      'createOrFindRoom - req.headers.authorization:',
-      req.headers.authorization
-    );
-
     if (!req.user) {
       throw new Error('User not authenticated - req.user is undefined');
     }
@@ -74,13 +68,14 @@ export class ChattingController {
     );
   }
 
-  @Post('rooms/create')
-  async createRoom(
-    @Body() createRoomDto: CreateChattingDto,
-    @Req() req: RequestWithUser
-  ) {
-    return this.chattingService.create(createRoomDto, req.user.id);
-  }
+  // Room creation moved to WebSocket gateway for real-time updates
+  // @Post('rooms/create')
+  // async createRoom(
+  //   @Body() createRoomDto: CreateChattingDto,
+  //   @Req() req: RequestWithUser
+  // ) {
+  //   return this.chattingService.create(createRoomDto, req.user.id);
+  // }
 
   @Get('rooms')
   async getRooms(@Req() req: RequestWithUser) {

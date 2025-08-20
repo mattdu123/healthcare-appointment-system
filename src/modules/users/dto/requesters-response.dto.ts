@@ -42,3 +42,28 @@ export class RequestersResponseDto {
   @ApiProperty({ enum: PaymentMethod, required: false })
   paymentMethod?: PaymentMethod;
 }
+
+export class UpdateRequesterRequestDto {
+  @ApiProperty({ required: false })
+  companyName?: string;
+
+  @ApiProperty({ required: false })
+  companyWebsite?: string;
+
+  @ApiProperty({ required: false })
+  companySize?: number;
+}
+
+export class UpdateRequesterResponseDto {
+  @ApiProperty()
+  id: string;
+
+  @ApiProperty()
+  companyName?: string;
+
+  @ApiProperty()
+  companyWebsite?: string;
+
+  @ApiProperty()
+  companySize?: number;
+}

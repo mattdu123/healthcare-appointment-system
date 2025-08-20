@@ -45,12 +45,6 @@ enum Talent_Badge {
   EXPERT_VETTED
 }
 
-enum VerificationStatus {
-  PENDING
-  VERIFIED
-  REJECTED
-}
-
 enum LanguageLevel {
   BASIC
   CONVERSATIONAL
@@ -60,18 +54,21 @@ enum LanguageLevel {
 
 enum NotificationType {
   // Worker notifications
-  PROPOSAL_VIEWED
   PROPOSAL_ACCEPTED
   PROPOSAL_REJECTED
+  PROPOSAL_VIEWED
   PROJECT_UPDATED
   PAYMENT_RECEIVED
   VERIFICATION_STATUS_CHANGED
+  PROJECT_INVITED
 
   // Requester notifications
   NEW_PROPOSAL
   PROPOSAL_WITHDRAWN
   WORKER_MESSAGE
   PROJECT_COMPLETED
+  INVITATION_ACCEPTED
+  INVITATION_DECLINED
 
   // System notifications (for both)
   MARKETPLACE_NEWS
@@ -154,6 +151,7 @@ enum ProjectStatus {
 
 enum ProposalStatus {
   PENDING
+  VIEWED
   ACCEPTED
   REJECTED
   WITHDRAWN
@@ -206,6 +204,8 @@ model User {
   passwordChangedAt    DateTime?
   role                 Role           @default(REQUESTER)
   isActive             Boolean        @default(true)
+  identityVerificationStatus String @default("pending")
+  inquiryId            String?
   createdAt            DateTime       @default(now())
   updatedAt            DateTime       @updatedAt
   worker               Worker?
@@ -247,10 +247,6 @@ model Worker {
   hourlyRate           Float              @default(0)
   talentBadge          Talent_Badge?      @default(RISING_TALENT)
   completedTasks       Int                @default(0)
-  idVerificationStatus VerificationStatus @default(PENDING)
-  idDocumentUrl        String?
-  idVerifiedAt         DateTime?
-  idRejectionReason    String?
   languages            Language[]
   appliedProposals     AppliedProposal[]
   messages             Message[]          @relation("WorkerMessages")

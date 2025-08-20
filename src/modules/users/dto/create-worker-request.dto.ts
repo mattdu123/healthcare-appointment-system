@@ -10,7 +10,6 @@ import {
   IsArray,
   IsEnum,
 } from 'class-validator';
-import { VerificationStatus } from '@prisma/client';
 
 export class CreateWorkerRequestDto {
   @ApiProperty({
@@ -161,13 +160,15 @@ export class CreateWorkerRequestDto {
 
   @ApiProperty({
     description: 'ID verification status',
-    example: VerificationStatus.PENDING,
-    enum: VerificationStatus,
+    example: 'pending',
+    enum: ['pending', 'completed', 'declined'],
     required: false,
   })
   @IsOptional()
-  @IsEnum(VerificationStatus, { message: 'Invalid verification status' })
-  idVerificationStatus?: VerificationStatus;
+  @IsEnum(['pending', 'completed', 'declined'], {
+    message: 'Invalid verification status',
+  })
+  idVerificationStatus?: string;
 
   @ApiProperty({
     description: 'ID document URL',

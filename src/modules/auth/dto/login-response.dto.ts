@@ -1,6 +1,27 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 
+export class TenantDto {
+  @ApiProperty({ example: 1, description: 'Tenant ID' })
+  id: number;
+
+  @ApiProperty({ example: 'MVP', description: 'Tenant name' })
+  name: string;
+}
+
+export class UserTenantDto {
+  @ApiProperty({ type: TenantDto })
+  tenant: TenantDto;
+
+  @ApiProperty({
+    enum: Role,
+    isArray: true,
+    example: [Role.ADMIN, Role.REQUESTER, Role.WORKER],
+    description: 'User roles for this tenant',
+  })
+  roles: Role[];
+}
+
 export class LoginResponseDto {
   @ApiProperty({
     type: 'object',

@@ -22,6 +22,11 @@ import {
   ProposalStatus,
 } from '@prisma/client';
 import { ViewProposalResponseDto } from './dto/view-proposals.dto';
+import {
+  WorkerProposalsOffersResponseDto,
+  WorkerProposalDto,
+  WorkerOfferDto,
+} from './dto/worker-proposals-offers.dto';
 
 @Injectable()
 export class ProjectsService {
@@ -44,7 +49,7 @@ export class ProjectsService {
       data: {
         ...data,
         requesterId: requester.id,
-        status: ProjectStatus.DRAFT,
+        status: ProjectStatus.OPEN,
         deadline:
           data.deadline || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // Default to 30 days from now
       },
@@ -180,6 +185,7 @@ export class ProjectsService {
     // Find worker by user ID
     const worker = await this.prisma.worker.findFirst({
       where: { userId: workerUserId },
+      include: { user: true },
     });
 
     if (!worker) {
@@ -217,14 +223,6 @@ export class ProjectsService {
       throw new ConflictException('Worker has already applied to this project');
     }
 
-    // Check ID verification requirement
-    if (
-      project.requireIdVerification &&
-      worker.idVerificationStatus !== 'VERIFIED'
-    ) {
-      throw new ForbiddenException('ID verification required for this project');
-    }
-
     // Create application
     const application = await this.prisma.appliedProposal.create({
       data: {
@@ -235,7 +233,8 @@ export class ProjectsService {
         proposedHours: data.proposedHours,
         proposedHourlyRate: data.proposedHourlyRate,
         proposedBudget: data.proposedBudget,
-        wasVerifiedAtProposal: worker.idVerificationStatus === 'VERIFIED',
+        wasVerifiedAtProposal:
+          worker.user?.identityVerificationStatus === 'completed',
       },
       include: {
         project: {
@@ -509,14 +508,12 @@ export class ProjectsService {
     const applications: AppliedProposalResponseDto[] = [];
 
     // Check if worker exists
-    console.log('Checking if worker exists', data.workerUserId, data.message);
     const worker = await this.prisma.worker.findUnique({
       where: { userId: data.workerUserId },
       include: { user: true },
     });
 
     if (!worker) {
-      console.log('Worker does not exist');
       throw new NotFoundException('Worker not found');
     }
 
@@ -545,14 +542,15 @@ export class ProjectsService {
         proposal:
           data.message || `You have been invited to work on "${project.title}"`,
         proposedHours: undefined,
-        wasVerifiedAtProposal: worker.idVerificationStatus === 'VERIFIED',
+        wasVerifiedAtProposal:
+          worker.user?.identityVerificationStatus === 'completed',
       },
     });
 
     // Create notification for worker
     await this.prisma.notification.create({
       data: {
-        type: NotificationType.NEW_PROPOSAL,
+        type: NotificationType.PROJECT_INVITED,
         title: 'Project Invitation',
         message: `You have been invited to work on "${project.title}"`,
         workerId: worker.id,
@@ -739,10 +737,18 @@ export class ProjectsService {
       },
     });
 
+    const project = await this.prisma.project.findUnique({
+      where: { id: projectId },
+      include: {
+        requester: true,
+      },
+    });
+
     return proposals.map((proposal) => ({
       firstName: proposal.worker.user?.firstName || '',
+      lastName: proposal.worker.user?.lastName || '',
       country: proposal.worker.country,
-      title: proposal.worker.title,
+      title: project?.title || '',
       completedJobs: proposal?.worker?.totalProjects,
       totalHours: proposal?.worker?.totalHours,
       skills: proposal.worker.skills,
@@ -752,5 +758,248 @@ export class ProjectsService {
       projectId: proposal.projectId,
       projectName: proposal.project.title,
     }));
+  }
+
+  async getWorkerProposalsAndOffers(
+    workerUserId: string
+  ): Promise<WorkerProposalsOffersResponseDto> {
+    // Get worker's applied proposals
+    const appliedProposals = await this.prisma.appliedProposal.findMany({
+      where: { worker: { userId: workerUserId } },
+      include: {
+        project: {
+          include: {
+            requester: {
+              include: {
+                user: true,
+              },
+            },
+          },
+        },
+        requester: {
+          include: {
+            user: true,
+          },
+        },
+      },
+      orderBy: { appliedAt: 'desc' },
+    });
+
+    // Helper function to calculate days ago
+    const getDaysAgo = (date: Date): number => {
+      const now = new Date();
+      const diffTime = Math.abs(now.getTime() - date.getTime());
+      return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    };
+
+    // Helper function to get requester stats
+    const getRequesterStats = (requester: {
+      id: string;
+      companyName?: string;
+      paymentIsVerified: boolean;
+      totalSpent: number;
+      totalHires: number;
+    }) => {
+      return {
+        id: requester.id,
+        companyName: requester.companyName,
+        paymentIsVerified: requester.paymentIsVerified,
+        totalSpent: requester.totalSpent,
+        totalHires: requester.totalHires,
+      };
+    };
+
+    // Transform proposals
+    const activeProposals: WorkerProposalDto[] = appliedProposals
+      .filter(
+        (proposal) =>
+          proposal.status === 'PENDING' || proposal.status === 'ACCEPTED'
+      )
+      .map((proposal) => ({
+        id: proposal.id,
+        projectId: proposal.projectId,
+        projectTitle: proposal.project.title,
+        status: proposal.status,
+        proposal: proposal.proposal,
+        proposedHours: proposal.proposedHours,
+        proposedHourlyRate: proposal.proposedHourlyRate,
+        proposedBudget: proposal.proposedBudget,
+        appliedAt: proposal.appliedAt,
+        isBoosted: Math.random() > 0.5, // Mock data - you can implement actual boost logic
+        boostStatus: Math.random() > 0.5 ? 'Boosted' : 'Boost outbid',
+        budgetType: proposal.project.budgetType,
+        level: proposal.project.level,
+        scope: proposal.project.scope,
+        deadline: proposal.project.deadline,
+        projectStatus: proposal.project.status,
+        requester: getRequesterStats({
+          id: proposal.requester.id,
+          companyName: proposal.requester.companyName || undefined,
+          paymentIsVerified: proposal.requester.paymentIsVerified,
+          totalSpent: 0,
+          totalHires: 0,
+        }),
+        daysAgo: getDaysAgo(proposal.appliedAt),
+        isAvailableNow: Math.random() > 0.3, // Mock data - you can implement actual availability logic
+      }));
+
+    // For now, we'll create mock offers since there's no Invitation model
+    // In a real implementation, you would create an Invitation model or use a different approach
+    const offers: WorkerOfferDto[] = [];
+    const interviewInvitations: WorkerProposalDto[] = appliedProposals
+      .filter((proposal) => proposal.status === 'INVITED')
+      .map((proposal) => ({
+        id: proposal.id,
+        projectId: proposal.projectId,
+        projectTitle: proposal.project.title,
+        status: proposal.status,
+        proposal: proposal.proposal,
+        appliedAt: proposal.appliedAt,
+        isBoosted: false,
+        budgetType: proposal.project.budgetType,
+        level: proposal.project.level,
+        scope: proposal.project.scope,
+        deadline: proposal.project.deadline,
+        projectStatus: proposal.project.status,
+        requester: getRequesterStats({
+          id: proposal.requester.id,
+          companyName: proposal.requester.companyName || undefined,
+          paymentIsVerified: proposal.requester.paymentIsVerified,
+          totalSpent: 0,
+          totalHires: 0,
+        }),
+        daysAgo: getDaysAgo(proposal.appliedAt),
+        isAvailableNow: false,
+      }));
+
+    // Transform archived proposals
+    const archivedProposals: WorkerProposalDto[] = appliedProposals
+      .filter((proposal) => proposal.status === 'WITHDRAWN')
+      .map((proposal) => ({
+        id: proposal.id,
+        projectId: proposal.projectId,
+        projectTitle: proposal.project.title,
+        status: proposal.status,
+        proposal: proposal.proposal,
+        proposedHours: proposal.proposedHours,
+        proposedHourlyRate: proposal.proposedHourlyRate,
+        proposedBudget: proposal.proposedBudget,
+        appliedAt: proposal.appliedAt,
+        isBoosted: false,
+        boostStatus: undefined,
+        budgetType: proposal.project.budgetType,
+        level: proposal.project.level,
+        scope: proposal.project.scope,
+        deadline: proposal.project.deadline,
+        projectStatus: proposal.project.status,
+        requester: getRequesterStats({
+          id: proposal.requester.id,
+          companyName: proposal.requester.companyName || undefined,
+          paymentIsVerified: proposal.requester.paymentIsVerified,
+          totalSpent: 0,
+          totalHires: 0,
+        }),
+        daysAgo: getDaysAgo(proposal.appliedAt),
+        isAvailableNow: false,
+      }));
+
+    const submittedProposals: WorkerProposalDto[] = appliedProposals
+      .filter(
+        (proposal) =>
+          proposal.status === 'PENDING' ||
+          proposal.status === 'WITHDRAWN' ||
+          proposal.status === 'REJECTED' ||
+          proposal.status === 'ACCEPTED'
+      )
+      .map((proposal) => ({
+        id: proposal.id,
+        projectId: proposal.projectId,
+        projectTitle: proposal.project.title,
+        status: proposal.status,
+        proposal: proposal.proposal,
+        appliedAt: proposal.appliedAt,
+        isBoosted: false,
+        budgetType: proposal.project.budgetType,
+        level: proposal.project.level,
+        scope: proposal.project.scope,
+        deadline: proposal.project.deadline,
+        projectStatus: proposal.project.status,
+        requester: getRequesterStats({
+          id: proposal.requester.id,
+          companyName: proposal.requester.companyName || undefined,
+          paymentIsVerified: proposal.requester.paymentIsVerified,
+          totalSpent: 0,
+          totalHires: 0,
+        }),
+        daysAgo: getDaysAgo(proposal.appliedAt),
+        isAvailableNow: false,
+      }));
+
+    return {
+      activeProposals,
+      offers,
+      interviewInvitations,
+      submittedProposals,
+      archivedProposals,
+    };
+  }
+
+  async checkWorkerApplicationStatus(
+    projectId: string,
+    workerUserId: string,
+    requesterUserId: string
+  ) {
+    // First, find the requester by user ID
+    const requester = await this.prisma.requester.findFirst({
+      where: { userId: requesterUserId },
+    });
+
+    if (!requester) {
+      throw new ForbiddenException('User is not a requester');
+    }
+
+    // Verify project belongs to requester
+    const project = await this.prisma.project.findFirst({
+      where: { id: projectId, requesterId: requester.id },
+    });
+
+    if (!project) {
+      throw new NotFoundException('Project not found or access denied');
+    }
+
+    // Find the worker by user ID
+    const worker = await this.prisma.worker.findUnique({
+      where: { userId: workerUserId },
+    });
+
+    if (!worker) {
+      throw new NotFoundException('Worker not found');
+    }
+
+    // Check if worker has applied to this project
+    const application = await this.prisma.appliedProposal.findUnique({
+      where: {
+        projectId_workerId: {
+          projectId,
+          workerId: worker.id,
+        },
+      },
+    });
+
+    if (!application) {
+      return {
+        hasApplied: false,
+        applicationStatus: null,
+        applicationId: null,
+        appliedAt: null,
+      };
+    }
+
+    return {
+      hasApplied: true,
+      applicationStatus: application.status,
+      applicationId: application.id,
+      appliedAt: application.appliedAt,
+    };
   }
 }
