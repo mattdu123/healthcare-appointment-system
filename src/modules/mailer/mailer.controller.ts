@@ -2,7 +2,9 @@ import { Controller, Post, Body, HttpCode, HttpStatus } from '@nestjs/common';
 import { MailerService } from './mailer.service';
 import { Public } from '../auth/decorators/public.decorator';
 import { SendEmailDto } from './dto/send-email.dto';
+import { ApiTags } from '@nestjs/swagger';
 
+@ApiTags('Mailer')
 @Controller('mailer')
 export class MailerController {
   constructor(private readonly mailerService: MailerService) {}
@@ -12,7 +14,7 @@ export class MailerController {
   @HttpCode(HttpStatus.OK)
   async sendEmail(@Body() body: SendEmailDto) {
     const { to, subject, html } = body;
-    await this.mailerService.sendEmail(to, subject, html);
-    return { message: 'Email sent successfully!' };
+    const result = await this.mailerService.sendEmail(to, subject, html);
+    return result;
   }
 }

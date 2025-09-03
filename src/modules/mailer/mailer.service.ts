@@ -1,37 +1,33 @@
+// mailer.service.ts
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Resend } from 'resend';
+import { MailerService as NestMailerService } from '@nestjs-modules/mailer';
 
 @Injectable()
 export class MailerService {
-  private resend: Resend;
-
-  constructor(private configService: ConfigService) {
-    const apiKey = this.configService.get<string>('resend.apiKey');
-    if (!apiKey) {
-      throw new Error(
-        'RESEND_API_KEY is not defined in the environment variables.'
-      );
-    }
-    this.resend = new Resend(apiKey);
-  }
+  constructor(
+    private readonly nestMailerService: NestMailerService,
+    private configService: ConfigService
+  ) {}
 
   async sendEmail(to: string, subject: string, htmlContent: string) {
     try {
-      const { data, error } = await this.resend.emails.send({
-        from: 'Your Company <onboarding@resend.dev>', // Your verified Resend domain or email
-        to: [to],
+      const fromEmail = this.configService.get<string>('mailer.fromEmail');
+      if (!fromEmail) {
+        throw new Error(
+          'mailer.fromEmail is not defined in the environment variables.'
+        );
+      }
+
+      await this.nestMailerService.sendMail({
+        to: to,
+        from: fromEmail,
         subject,
         html: htmlContent,
       });
 
-      if (error) {
-        console.error({ error });
-        throw new InternalServerErrorException('Failed to send email.');
-      }
-
-      console.log('Email sent successfully:', data);
-      return data;
+      console.log('Email sent successfully');
+      return { success: true, message: 'Email sent successfully' };
     } catch (err) {
       console.error('Error sending email:', err);
       throw new InternalServerErrorException(

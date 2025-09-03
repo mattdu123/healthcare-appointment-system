@@ -10,7 +10,7 @@ import {
   authConfig,
   serverConfig,
   personaConfig,
-  resendConfig,
+  nodeMailerConfig,
 } from './config/configuration';
 import { validationSchema } from './config/validation.schema';
 import { FilesModule } from './modules/files/files.module';
@@ -33,7 +33,7 @@ import { NotificationsModule } from './notifications/notifications.module';
         authConfig,
         serverConfig,
         personaConfig,
-        resendConfig,
+        nodeMailerConfig,
       ],
       validationSchema,
     }),
@@ -46,9 +46,9 @@ import { NotificationsModule } from './notifications/notifications.module';
     ChattingModule,
     PersonaModule,
     IdentityVerificationModule,
+    NotificationsModule,
     MailerModule,
     EmailTemplateModule,
-    NotificationsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -41,6 +41,11 @@ export const personaConfig = registerAs('persona', () => ({
   webHookSecret: process.env.PERSONA_WEBHOOK_SECRET,
 }));
 
-export const resendConfig = registerAs('resend', () => ({
-  apiKey: process.env.RESEND_API_KEY,
+export const nodeMailerConfig = registerAs('mailer', () => ({
+  fromEmail: process.env.SMTP_FROM_EMAIL,
+  host: process.env.SMTP_HOST,
+  port: process.env.SMTP_PORT,
+  secure: process.env.SMTP_SECURE,
+  user: process.env.SMTP_USER,
+  password: process.env.SMTP_PASSWORD,
 }));
