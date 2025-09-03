@@ -63,6 +63,7 @@ export class NotificationsController {
     );
   }
 
+  // * Comment this route when going live
   @Public()
   @Post('test-send')
   async sendTestNotification(@Body() body: SendTestNotificationBodyDto) {
