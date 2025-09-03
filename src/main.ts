@@ -5,6 +5,7 @@ import { AllExceptionsFilter } from './modules/common/filters/all-exceptions.fil
 import { HttpExceptionFilter } from './modules/common/filters/http-exception.filter';
 import * as cookieParser from 'cookie-parser';
 import { ConfigService } from '@nestjs/config';
+import { IoAdapter } from '@nestjs/platform-socket.io';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { rawBody: true });
@@ -12,6 +13,7 @@ async function bootstrap() {
 
   app.use(cookieParser());
 
+  app.useWebSocketAdapter(new IoAdapter(app));
   app.enableCors({
     origin: configService.get<Array<string>>('server.corsOrigin'),
     methods: 'GET, POST, PUT, DELETE, OPTIONS',

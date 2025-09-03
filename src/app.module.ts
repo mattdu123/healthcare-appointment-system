@@ -10,6 +10,7 @@ import {
   authConfig,
   serverConfig,
   personaConfig,
+  resendConfig,
 } from './config/configuration';
 import { validationSchema } from './config/validation.schema';
 import { FilesModule } from './modules/files/files.module';
@@ -19,12 +20,21 @@ import { ChattingModule } from './chatting/chatting.module';
 import { HttpModule } from '@nestjs/axios';
 import { PersonaModule } from './modules/persona/persona.module';
 import { IdentityVerificationModule } from './modules/identity-verification/identity-verification.module';
+import { MailerModule } from './modules/mailer/mailer.module';
+import { EmailTemplateModule } from './modules/email-template/email-template.module';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [filesConfig, authConfig, serverConfig, personaConfig],
+      load: [
+        filesConfig,
+        authConfig,
+        serverConfig,
+        personaConfig,
+        resendConfig,
+      ],
       validationSchema,
     }),
     HttpModule,
@@ -36,6 +46,9 @@ import { IdentityVerificationModule } from './modules/identity-verification/iden
     ChattingModule,
     PersonaModule,
     IdentityVerificationModule,
+    MailerModule,
+    EmailTemplateModule,
+    NotificationsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -40,3 +40,7 @@ export const personaConfig = registerAs('persona', () => ({
   organizationId: process.env.PERSONA_ORGANIZATION_ID,
   webHookSecret: process.env.PERSONA_WEBHOOK_SECRET,
 }));
+
+export const resendConfig = registerAs('resend', () => ({
+  apiKey: process.env.RESEND_API_KEY,
+}));
