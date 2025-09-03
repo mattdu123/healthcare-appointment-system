@@ -67,16 +67,12 @@ export class NotificationsController {
   @Post('test-send')
   async sendTestNotification(@Body() body: SendTestNotificationBodyDto) {
     const { targetUserId, payload: notificationData } = body;
-    // const notificationSent =
-    //   await this.notificationsGateway.sendNotificationToUser(
-    //     targetUserId,
-    //     notificationData
-    //   );
+    const notificationSent =
+      await this.notificationsGateway.sendNotificationToUser(
+        targetUserId,
+        notificationData
+      );
 
-    const notificationSent = await this.notificationsService.createNotification(
-      targetUserId,
-      notificationData
-    );
     if (!notificationSent) {
       throw new InternalServerErrorException(
         'Failed to send notification. User might not be connected.'
