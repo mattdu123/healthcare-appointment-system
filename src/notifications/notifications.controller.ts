@@ -15,7 +15,6 @@ import { UsePipes, ValidationPipe } from '@nestjs/common';
 import { JwtAuthGuard } from '../modules/auth/guards/jwt-auth.guard'; // Your JWT guard
 import { Request } from 'express'; // For accessing user from request
 import { NotificationStatus, Role } from '@prisma/client';
-import { Public } from '../modules/auth/decorators/public.decorator';
 
 interface AuthenticatedRequest extends Request {
   user?: {
@@ -63,8 +62,6 @@ export class NotificationsController {
     );
   }
 
-  // * Comment this route when going live
-  @Public()
   @Post('test-send')
   async sendTestNotification(@Body() body: SendTestNotificationBodyDto) {
     const { targetUserId, payload: notificationData } = body;

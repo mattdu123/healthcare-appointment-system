@@ -15,7 +15,7 @@ import { MailerController } from './mailer.controller';
         transport: {
           host: configService.get<string>('mailer.host'),
           port: configService.get<number>('mailer.port'),
-          secure: false,
+          secure: configService.get<boolean>('mailer.secure'),
           auth: {
             user: configService.get<string>('mailer.user'),
             pass: configService.get<string>('mailer.password'),
